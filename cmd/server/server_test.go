@@ -155,3 +155,34 @@ func TestHealthCheck(t *testing.T) {
 			rr.Body.String(), expected)
 	}
 }
+
+// TestGetValueIsNotRenderedAsHTML ensures stored values are served as plain
+// text, so a browser never executes markup saved by another client.
+func TestGetValueIsNotRenderedAsHTML(t *testing.T) {
+	m = internal.NewMetrics(prometheus.NewRegistry())
+
+	const key, value = "html-key", "<script>alert(1)</script>"
+	if err := internal.Put(key, value); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := internal.Delete(key); err != nil {
+			t.Errorf("Failed to delete key: %v", err)
+		}
+	}()
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/"+key, nil)
+	rr := httptest.NewRecorder()
+	setupRouter().ServeHTTP(rr, req)
+
+	res := rr.Result()
+	if got, want := res.Header.Get("Content-Type"), "text/plain; charset=utf-8"; got != want {
+		t.Errorf("Content-Type: got %q want %q", got, want)
+	}
+	if got, want := res.Header.Get("X-Content-Type-Options"), "nosniff"; got != want {
+		t.Errorf("X-Content-Type-Options: got %q want %q", got, want)
+	}
+	if got := rr.Body.String(); got != value {
+		t.Errorf("body: got %q want %q", got, value)
+	}
+}

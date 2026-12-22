@@ -91,7 +91,7 @@ certs: ## Generate self-signed certificates in ./certs 🔐
 
 .PHONY: goreleaser #oldv: 1.18.2 
 goreleaser: ## Run goreleaser directly at the pinned version 🛠
-	go run github.com/goreleaser/v2@v2.3.2 $(GORELEASER_FLAGS)
+	go run github.com/goreleaser/goreleaser/v2@v2.20.7 $(GORELEASER_FLAGS)
 
 .PHONY: dockerbuild
 dockerbuild: ## Docker build 🛠
