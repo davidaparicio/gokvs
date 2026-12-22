@@ -118,6 +118,10 @@ func keyValueGetHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Values are arbitrary client input: serve them as plain text and forbid
+	// content sniffing so a browser never renders a stored value as HTML.
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if _, err := w.Write([]byte(value)); err != nil {
 		log.Printf("ERROR in w.Write for GET key=%s\n", key)
 	}
