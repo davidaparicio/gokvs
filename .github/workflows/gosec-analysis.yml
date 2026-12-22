@@ -34,14 +34,15 @@ jobs:
         uses: securego/gosec@5eb1d104ef85ff2c905c877eb600e8c1dee33a22 # v2.30.0
         with:
           # we let the report trigger content trigger a failure using the GitHub Security features.
-          args: '-no-fail -fmt sarif -out results.sarif ./...'
+          # -exclude-dir skips protoc/buf-generated code (api/) and vendored protos
+          args: '-no-fail -exclude-dir=api -exclude-dir=third_party -fmt sarif -out results.sarif ./...'
       - name: Fix SARIF relationships
         run: |
           jq 'if .runs[0].tool.driver.rules then 
                 .runs[0].tool.driver.rules |= map(if .relationships then (.relationships |= []) else . end)
               else . end' results.sarif > results.fixed.sarif && mv results.fixed.sarif results.sarif
       - name: Upload SARIF file
-        uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
         with:
           # Path to SARIF file relative to the root of the repository
           sarif_file: results.sarif
