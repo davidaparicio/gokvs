@@ -1,3 +1,5 @@
+version: 2
+
 before:
   hooks:
     - go mod tidy
@@ -27,7 +29,7 @@ builds:
 checksum:
   name_template: 'checksums.txt'
 snapshot:
-  name_template: "{{ incpatch .Version }}-next"
+  version_template: "{{ incpatch .Version }}-next"
 changelog:
   sort: asc
   filters:
@@ -46,7 +48,8 @@ sboms:
 dockers:
 - image_templates:
   - 'davidaparicio/gokvs:{{ .Tag }}'
-  dockerfile: Dockerfile
+  # GoReleaser builds the image from the prebuilt binary, not from the sources
+  dockerfile: Dockerfile.goreleaser
   build_flag_templates:
   - "--pull"
   - "--label=org.opencontainers.image.created={{.Date}}"
@@ -68,11 +71,12 @@ docker_signs:
     args:
     - 'sign'
     - '${artifact}'
+    - '--yes' # no interactive prompt in CI
 
 brews:
 - name: gokvs
   # goarm: 6
   homepage: https://github.com/davidaparicio/homebrew-tools
-  tap:
+  repository:
     owner: davidaparicio
     name: homebrew-tools

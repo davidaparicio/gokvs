@@ -1,0 +1,6 @@
+# Used by GoReleaser (see .goreleaser.yaml): the build context only holds the
+# binary it has already compiled. Use the main Dockerfile to build from sources.
+FROM cgr.dev/chainguard/static:latest
+COPY gokvs /bin/server
+EXPOSE 8080
+ENTRYPOINT [ "/bin/server" ]
