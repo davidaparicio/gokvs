@@ -47,7 +47,7 @@ RUN --mount=type=cache,target=/go/pkg/mod/ \
 # reproducability is important, consider using a versioned tag
 # (e.g., alpine:3.17.2) or SHA (e.g., alpine@sha256:c41ab5c992deb4fe7e5da09f67a8804a46bd0592bfdf0b1847dde0e0889d2bff).
 # FROM alpine:latest AS final
-FROM cgr.dev/chainguard/static:latest
+FROM cgr.dev/chainguard/static:latest AS final
 # FROM cgr.dev/chainguard/static:latest@sha256:1c785f2145250a80d2d71d2b026276f3358ef3543448500c72206d37ec4ece37
 
 # # SKIPPED Because: Chainguard images often include essential certificates by default.
