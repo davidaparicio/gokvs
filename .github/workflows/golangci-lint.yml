@@ -10,7 +10,7 @@ jobs:
     strategy:
       matrix:
         go: [1.26]
-        os: [macos-latest, ubuntu-latest] #[macos-latest, windows-latest]
+        os: [ubuntu-latest] # releases wait on this job, and macOS runners are often unavailable
     name: lint
     runs-on: ${{ matrix.os }}
     steps:
