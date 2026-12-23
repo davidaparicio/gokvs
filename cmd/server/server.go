@@ -188,15 +188,7 @@ func initializeTransactionLog() error {
 	log.Printf("%d events replayed\n", count)
 
 	transact.Run()
-
-	// Drain write errors: the errors channel only buffers one value, so
-	// leaving it unread would block the logger goroutine on the second error
-	// and stall every subsequent PUT/DELETE (and Close on shutdown).
-	go func() {
-		for err := range transact.Err() {
-			log.Printf("Transaction log error: %v", err)
-		}
-	}()
+	transact.LogErrors()
 
 	return err
 }

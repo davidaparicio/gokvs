@@ -12,6 +12,9 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+// errKeyTooLarge rejects mutations whose log line could not be replayed.
+var errKeyTooLarge = status.Errorf(codes.InvalidArgument, "key must not exceed %d bytes", internal.MaxKeyBytes)
+
 // Server implements kvsv1.KVSServiceServer.
 type Server struct {
 	kvsv1.UnimplementedKVSServiceServer
@@ -47,6 +50,13 @@ func (s *Server) Set(_ context.Context, req *kvsv1.SetRequest) (*kvsv1.SetRespon
 		return nil, status.Error(codes.InvalidArgument, "key must not be empty")
 	}
 
+	if len(req.GetKey()) > internal.MaxKeyBytes {
+		return nil, errKeyTooLarge
+	}
+	if len(req.GetValue()) > internal.MaxValueBytes {
+		return nil, status.Errorf(codes.InvalidArgument, "value must not exceed %d bytes", internal.MaxValueBytes)
+	}
+
 	if err := internal.Put(req.GetKey(), req.GetValue()); err != nil {
 		return nil, status.Error(codes.Internal, err.Error())
 	}
@@ -66,6 +76,10 @@ func (s *Server) Set(_ context.Context, req *kvsv1.SetRequest) (*kvsv1.SetRespon
 func (s *Server) Delete(_ context.Context, req *kvsv1.DeleteRequest) (*kvsv1.DeleteResponse, error) {
 	if req.GetKey() == "" {
 		return nil, status.Error(codes.InvalidArgument, "key must not be empty")
+	}
+
+	if len(req.GetKey()) > internal.MaxKeyBytes {
+		return nil, errKeyTooLarge
 	}
 
 	if err := internal.Delete(req.GetKey()); err != nil {

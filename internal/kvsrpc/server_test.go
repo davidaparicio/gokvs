@@ -248,3 +248,55 @@ func TestMutationsAppendToTransactionLog(t *testing.T) {
 	lines := strings.Split(strings.TrimSpace(content), "\n")
 	assert.Len(t, lines, 2, "expected one PUT and one DELETE entry")
 }
+
+func TestOversizedEntriesRejected(t *testing.T) {
+	client, _ := newTestClient(t, false, nil)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	bigKey := strings.Repeat("k", internal.MaxKeyBytes+1)
+	bigValue := strings.Repeat("v", internal.MaxValueBytes+1)
+
+	_, err := client.Set(ctx, &kvsv1.SetRequest{Key: "grpc-test-big", Value: bigValue})
+	assert.Equal(t, codes.InvalidArgument, status.Code(err))
+	_, err = client.Get(ctx, &kvsv1.GetRequest{Key: "grpc-test-big"})
+	assert.Equal(t, codes.NotFound, status.Code(err), "oversized value was stored")
+
+	_, err = client.Set(ctx, &kvsv1.SetRequest{Key: bigKey, Value: "v"})
+	assert.Equal(t, codes.InvalidArgument, status.Code(err))
+	_, err = client.Delete(ctx, &kvsv1.DeleteRequest{Key: bigKey})
+	assert.Equal(t, codes.InvalidArgument, status.Code(err))
+}
+
+// TestLargestEntryCanBeReplayed ensures the largest accepted key and value,
+// tripled in size by escaping, still fit in one replayable log line.
+func TestLargestEntryCanBeReplayed(t *testing.T) {
+	logPath := filepath.Join(t.TempDir(), "transactions.log")
+	transact, err := internal.NewTransactionLogger(logPath)
+	require.NoError(t, err)
+	transact.Run()
+
+	client, _ := newTestClient(t, false, transact)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	key := strings.Repeat("\t", internal.MaxKeyBytes)
+	value := strings.Repeat("\t", internal.MaxValueBytes)
+	_, err = client.Set(ctx, &kvsv1.SetRequest{Key: key, Value: value})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = internal.Delete(key) })
+	require.NoError(t, transact.Close())
+
+	reader, err := internal.NewTransactionLogger(logPath)
+	require.NoError(t, err)
+	defer func() { _ = reader.Close() }()
+
+	events, errs := reader.ReadEvents()
+	var got []internal.Event
+	for e := range events {
+		got = append(got, e)
+	}
+	require.NoError(t, <-errs)
+	require.Len(t, got, 1)
+	assert.True(t, got[0].Key == key && got[0].Value == value, "replayed entry differs")
+}
