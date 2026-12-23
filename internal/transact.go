@@ -4,18 +4,23 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"log"
 	"net/url"
 	"os"
 	"sync"
 )
 
-// MaxValueBytes is the largest value accepted by the server. It bounds the
-// size of a transaction log line so the log can always be read back.
-const MaxValueBytes = 1 << 20 // 1 MiB
+// MaxKeyBytes and MaxValueBytes are the largest key and value accepted by the
+// servers. They bound the size of a transaction log line so the log can always
+// be read back.
+const (
+	MaxKeyBytes   = 1 << 20 // 1 MiB
+	MaxValueBytes = 1 << 20 // 1 MiB
+)
 
 // maxLogLineBytes is the bufio.Scanner limit used when replaying the log.
-// A line holds an escaped key (bounded by the 1 MiB default max header size)
-// and an escaped value; escaping can triple their size.
+// A line holds an escaped key and an escaped value; escaping can triple their
+// size. The REST server bounds keys through the default max header size.
 const maxLogLineBytes = 8 << 20 // 8 MiB
 
 type EventType byte
@@ -61,6 +66,17 @@ func (l *TransactionLog) WriteDelete(key string) {
 
 func (l *TransactionLog) Err() <-chan error {
 	return l.errors
+}
+
+// LogErrors logs write errors in the background. Call it after Run: the errors
+// channel only buffers one value, so leaving it unread would block the logger
+// goroutine on the second error and stall every subsequent write (and Close).
+func (l *TransactionLog) LogErrors() {
+	go func() {
+		for err := range l.errors {
+			log.Printf("Transaction log error: %v", err)
+		}
+	}()
 }
 
 func NewTransactionLogger(filename string) (*TransactionLog, error) {

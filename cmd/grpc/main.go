@@ -167,6 +167,7 @@ func initializeTransactionLog(path string) (*internal.TransactionLog, error) {
 	log.Printf("%d events replayed", count)
 
 	transact.Run()
+	transact.LogErrors()
 
 	return transact, err
 }

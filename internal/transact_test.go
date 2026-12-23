@@ -2,6 +2,7 @@ package internal
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -285,6 +286,36 @@ func TestReplayKeysAndLargeValues(t *testing.T) {
 				i, got[i].EventType, got[i].Key, len(got[i].Value),
 				want[i].EventType, want[i].Key, len(want[i].Value))
 		}
+	}
+}
+
+// TestWriteErrorsDoNotBlockWriters ensures repeated log write failures are
+// drained: the errors channel buffers a single value, so an unread one stalls
+// the logger goroutine and then every writer.
+func TestWriteErrorsDoNotBlockWriters(t *testing.T) {
+	l, err := NewTransactionLogger(filepath.Join(t.TempDir(), "transactions.log"))
+	if err != nil {
+		t.Fatalf("Failed to create transaction logger: %v", err)
+	}
+	if err := l.file.Close(); err != nil { // every write now fails
+		t.Fatalf("Failed to close log file: %v", err)
+	}
+	l.Run()
+	l.LogErrors()
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for range 100 { // well above the 16 buffered events
+			l.WritePut("key", "value")
+		}
+		l.Wait()
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("writers blocked after repeated log write errors")
 	}
 }
 

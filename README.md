@@ -115,6 +115,9 @@ curl -N -H "Authorization: Bearer secret" localhost:8081/v1/watch/hello  # strea
 curl -H "Authorization: Bearer secret" -X DELETE localhost:8081/v1/kv/hello
 ```
 
+Keys and values are limited to 1 MiB each; larger ones are rejected with
+`INVALID_ARGUMENT`.
+
 Regenerate the protobuf/gateway code with `make proto` (requires
 [buf](https://buf.build) and the `protoc-gen-go`, `protoc-gen-go-grpc`,
 `protoc-gen-grpc-gateway`, `protoc-gen-openapiv2` plugins in your `PATH`).
